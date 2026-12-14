@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIYLC in de browser</title>
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#222;color:#eee;font:15px sans-serif}#display{width:100vw;height:100vh}#msg{position:fixed;left:12px;bottom:12px;opacity:.8}</style>
+</head>
+<body>
+<div id="display"></div>
+<div id="msg">DIYLC wordt geladen, even geduld...</div>
+<script type="module">
+const msg = document.getElementById("msg");
+try {
+  const base = "/app" + location.pathname.replace(/[^/]*$/, "");
+  const version = Number(new URLSearchParams(location.search).get("java") || 21);
+  msg.textContent = "Java " + version + " starten...";
+  await cheerpjInit({ version });
+  cheerpjCreateDisplay(-1, -1, document.getElementById("display"));
+  setTimeout(() => msg.remove(), 15000);
+  const code = await cheerpjRunJar(base + "diylc/__JAR__");
+  msg.textContent = "DIYLC gestopt (code " + code + "). Probeer ?java=25 achter de link.";
+  document.body.appendChild(msg);
+} catch (e) {
+  msg.textContent = "Fout: " + e;
+  document.body.appendChild(msg);
+}
+</script>
+</body>
+</html>
