@@ -1,0 +1,46 @@
+name: Deploy DIYLC
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: DIYLC downloaden en klaarzetten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          R=bancika/diy-layout-creator
+          echo "Beschikbare bestanden:"; gh release view -R $R --json assets -q '.assets[].name'
+          ASSET=$(gh release view -R $R --json assets -q '.assets[].name' | grep -i '\.zip$' | grep -iE 'universal|multi|platform|jar' | head -n1 || true)
+          [ -z "$ASSET" ] && ASSET=$(gh release view -R $R --json assets -q '.assets[].name' | grep -i '\.zip$' | grep -viE 'win|mac|osx|linux|x64|arm' | head -n1 || true)
+          echo "Gekozen: $ASSET"; test -n "$ASSET"
+          gh release download -R $R -p "$ASSET" -D dl
+          mkdir -p site/diylc
+          unzip -q "dl/$ASSET" -d site/diylc
+          echo "Inhoud:"; find site/diylc -maxdepth 3 | head -50
+          JAR=$(cd site/diylc && find . -iname 'diylc*.jar' -not -path '*/lib/*' | head -n1)
+          echo "JAR: $JAR"; test -n "$JAR"
+          unzip -p "site/diylc/${JAR#./}" META-INF/MANIFEST.MF || true
+          cp index.html site/index.html
+          sed -i "s#__JAR__#${JAR#./}#" site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
